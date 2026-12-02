@@ -1,1 +1,268 @@
-index.html
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>دوري الأبطال</title>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;background:#080b12;color:white;
+font-family:Arial,sans-serif;padding:18px;
+}
+header{text-align:center;padding:25px 0}
+header h1{color:#e5bd55;font-size:32px}
+header p{color:#aaa}
+nav{display:flex;gap:7px;overflow:auto;margin-bottom:20px}
+nav button{
+background:#202633;color:white;border:0;
+padding:13px;border-radius:12px;white-space:nowrap
+}
+button{cursor:pointer}
+.active{background:#b99036!important;color:#080b12!important}
+.card{
+background:#151c29;padding:18px;border-radius:17px;
+margin-bottom:15px;border:1px solid #293345
+}
+h2{color:#e5bd55}
+input,select{
+width:100%;padding:13px;margin:7px 0;
+background:#080e19;color:white;
+border:1px solid #394458;border-radius:9px
+}
+.action{
+background:#c49b40;color:#101010;border:0;
+padding:13px;border-radius:10px;width:100%;
+font-weight:bold;margin-top:10px
+}
+.row{display:flex;justify-content:space-between;gap:10px}
+.stat{font-size:25px;color:#e5bd55;font-weight:bold}
+.small{color:#aaa;font-size:13px}
+table{width:100%;border-collapse:collapse;text-align:center}
+td,th{padding:11px;border-bottom:1px solid #303747}
+</style>
+</head>
+<body>
+
+<header>
+<h1>🏆 دوري الأبطال</h1>
+<p>الدوري العائلي | موسم الأبطال</p>
+</header>
+
+<nav>
+<button class="active" onclick="show('home',this)">الرئيسية</button>
+<button onclick="show('players',this)">اللاعبون</button>
+<button onclick="show('match',this)">مباراة جديدة</button>
+<button onclick="show('stats',this)">الإحصائيات</button>
+<button onclick="show('history',this)">المباريات</button>
+</nav>
+
+<section id="home">
+<div class="card">
+<h2>⚽ لوحة الدوري</h2>
+<div class="row">
+<div><div class="stat" id="matches">0</div><div class="small">المباريات</div></div>
+<div><div class="stat" id="goals">0</div><div class="small">الأهداف</div></div>
+<div><div class="stat" id="mvp">0</div><div class="small">جوائز الأفضل</div></div>
+</div>
+</div>
+<div class="card">
+<h2>🥇 ترتيب الهدافين</h2>
+<div id="topScorers"></div>
+</div>
+<div class="card">
+<h2>🏅 آخر مباراة</h2>
+<div id="lastMatch">لم تسجل مباريات حتى الآن</div>
+</div>
+</section>
+
+<section id="players" hidden>
+<div class="card">
+<h2>👥 إدارة اللاعبين</h2>
+<p class="small">أضف خمسة لاعبين لكل فريق</p>
+<h3>🔵 الفريق الأول</h3>
+<div id="team1"></div>
+<h3>🔴 الفريق الثاني</h3>
+<div id="team2"></div>
+<button class="action" onclick="savePlayers()">حفظ أسماء اللاعبين</button>
+</div>
+</section>
+
+<section id="match" hidden>
+<div class="card">
+<h2>⚽ تسجيل مباراة جديدة</h2>
+<label>تاريخ المباراة</label>
+<input type="date" id="date">
+<label>أهداف الفريق الأول</label>
+<input type="number" id="score1" min="0" value="0">
+<label>أهداف الفريق الثاني</label>
+<input type="number" id="score2" min="0" value="0">
+<label>مسجل الهدف</label>
+<select id="scorer"></select>
+<label>عدد أهداف اللاعب في المباراة</label>
+<input type="number" id="goalCount" min="1" value="1">
+<button class="action" onclick="addGoal()">+ إضافة هدف</button>
+<div id="goalList"></div>
+<label>⭐ أفضل لاعب في المباراة</label>
+<select id="best"></select>
+<button class="action" onclick="saveMatch()">🏆 حفظ المباراة</button>
+</div>
+</section>
+
+<section id="stats" hidden>
+<div class="card">
+<h2>📊 إحصائيات اللاعبين</h2>
+<div id="statistics"></div>
+</div>
+</section>
+
+<section id="history" hidden>
+<div class="card">
+<h2>📅 سجل المباريات</h2>
+<div id="historyList"></div>
+</div>
+</section>
+
+<script>
+const defaultPlayers={
+"A":["اللاعب 1","اللاعب 2","اللاعب 3","اللاعب 4","اللاعب 5"],
+"B":["اللاعب 6","اللاعب 7","اللاعب 8","اللاعب 9","اللاعب 10"]
+};
+
+let players=JSON.parse(localStorage.getItem("players"))||defaultPlayers;
+let matches=JSON.parse(localStorage.getItem("matches"))||[];
+let goalsThisMatch=[];
+
+function show(id,btn){
+document.querySelectorAll("section").forEach(s=>s.hidden=true);
+document.getElementById(id).hidden=false;
+document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+btn.classList.add("active");
+render();
+}
+
+function save(){
+localStorage.setItem("players",JSON.stringify(players));
+localStorage.setItem("matches",JSON.stringify(matches));
+}
+
+function renderPlayers(){
+["A","B"].forEach(team=>{
+document.getElementById(team==="A"?"team1":"team2").innerHTML=
+players[team].map((p,i)=>`
+<input value="${escapeHTML(p)}" onchange="players['${team}'][${i}]=this.value;save()">
+`).join("");
+});
+}
+
+function savePlayers(){
+save();
+alert("تم حفظ اللاعبين!");
+updateSelects();
+}
+
+function escapeHTML(s){
+return String(s).replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+}
+
+function allPlayers(){
+return [...players.A,...players.B];
+}
+
+function updateSelects(){
+let options=allPlayers().map(p=>`<option>${escapeHTML(p)}</option>`).join("");
+document.getElementById("scorer").innerHTML=options;
+document.getElementById("best").innerHTML=options;
+}
+
+function addGoal(){
+let name=document.getElementById("scorer").value;
+let count=Number(document.getElementById("goalCount").value);
+if(!name||!Number.isInteger(count)||count<1){
+alert("أدخل بيانات صحيحة");return;
+}
+for(let i=0;i<count;i++)goalsThisMatch.push(name);
+document.getElementById("goalList").innerHTML=
+"الأهداف المسجلة: "+goalsThisMatch.map(escapeHTML).join("، ");
+}
+
+function saveMatch(){
+let s1=Number(document.getElementById("score1").value);
+let s2=Number(document.getElementById("score2").value);
+let date=document.getElementById("date").value;
+let best=document.getElementById("best").value;
+
+if(!date||!Number.isInteger(s1)||!Number.isInteger(s2)||s1<0||s2<0){
+alert("تأكد من التاريخ والنتيجة");return;
+}
+if(goalsThisMatch.length!==s1+s2){
+alert("عدد الأهداف المسجلة يجب أن يساوي مجموع النتيجة");return;
+}
+
+matches.push({
+date,s1,s2,best,
+goals:[...goalsThisMatch]
+});
+save();
+goalsThisMatch=[];
+document.getElementById("goalList").innerHTML="";
+document.getElementById("score1").value=0;
+document.getElementById("score2").value=0;
+alert("🏆 تم حفظ المباراة بنجاح!");
+render();
+}
+
+function render(){
+let totalGoals=matches.reduce((n,m)=>n+m.goals.length,0);
+document.getElementById("matches").textContent=matches.length;
+document.getElementById("goals").textContent=totalGoals;
+document.getElementById("mvp").textContent=matches.length;
+
+let scorers={};
+let awards={};
+matches.forEach(m=>{
+m.goals.forEach(p=>scorers[p]=(scorers[p]||0)+1);
+awards[m.best]=(awards[m.best]||0)+1;
+});
+
+let sorted=Object.entries(scorers).sort((a,b)=>b[1]-a[1]);
+document.getElementById("topScorers").innerHTML=
+sorted.length?sorted.map((p,i)=>`
+<p>${i+1}. ${escapeHTML(p[0])} — ⚽ ${p[1]}</p>
+`).join(""):"لا توجد أهداف حتى الآن";
+
+let last=matches[matches.length-1];
+document.getElementById("lastMatch").innerHTML=last?
+`${last.date}<h2>${last.s1} - ${last.s2}</h2>⭐ الأفضل: ${escapeHTML(last.best)}`:
+"لم تسجل مباريات حتى الآن";
+
+document.getElementById("statistics").innerHTML=
+allPlayers().map(p=>`
+<div class="card">
+<strong>${escapeHTML(p)}</strong>
+<div>⚽ الأهداف: ${scorers[p]||0}</div>
+<div>⭐ أفضل لاعب: ${awards[p]||0} مرة</div>
+</div>
+`).join("");
+
+document.getElementById("historyList").innerHTML=matches.length?
+[...matches].reverse().map(m=>`
+<div class="card">
+${m.date}
+<h2>${m.s1} - ${m.s2}</h2>
+⭐ أفضل لاعب: ${escapeHTML(m.best)}
+<p>⚽ ${m.goals.map(escapeHTML).join("، ")}</p>
+</div>
+`).join(""):"لا توجد مباريات مسجلة";
+
+}
+
+document.getElementById("date").value=new Date().toISOString().slice(0,10);
+renderPlayers();
+updateSelects();
+render();
+</script>
+</body>
+</html>
